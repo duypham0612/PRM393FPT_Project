@@ -1,0 +1,68 @@
+# -------------------------------------------------------------------------
+# Miscellaneous (Các file phát sinh hệ thống)
+# -------------------------------------------------------------------------
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+Thumbs.db
+
+# -------------------------------------------------------------------------
+# IDEs and Editors (Cấu hình bộ gõ Android Studio / VS Code)
+# -------------------------------------------------------------------------
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# -------------------------------------------------------------------------
+# Flutter / Dart / Pub basics
+# -------------------------------------------------------------------------
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# -------------------------------------------------------------------------
+# Web specific (BỔ SUNG: Các file tạm khi bạn test trên Chrome)
+# -------------------------------------------------------------------------
+.extracted_artifacts/
+text_config.json
+
+# -------------------------------------------------------------------------
+# Android specific (QUAN TRỌNG: Chặn cấu hình SDK cục bộ của máy bạn)
+# -------------------------------------------------------------------------
+/android/.gradle/
+/android/local.properties
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# -------------------------------------------------------------------------
+# iOS/Mac specific
+# -------------------------------------------------------------------------
+/ios/.generated/
+/ios/Pods/
+/ios/Runner/GeneratedPluginRegistrant.*
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/flutter_export_environment.sh
+
+# -------------------------------------------------------------------------
+# Symbolication & Obfuscation
+# -------------------------------------------------------------------------
+app.*.symbols
+app.*.map.json

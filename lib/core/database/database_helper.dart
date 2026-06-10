@@ -1,0 +1,203 @@
+import 'package:flutter/foundation.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDB('kamicraft.db');
+    return _database!;
+  }
+
+  // --- HÀM KHỞI TẠO ĐỒNG BỘ: TỰ ĐỘNG CHUYỂN ĐỔI MÔI TRƯỜNG CHROME VÀ MOBILE ---
+  Future<Database> _initDB(String filePath) async {
+    // Nếu phát hiện đang chạy tạm trên trình duyệt Chrome (Web)
+    if (kIsWeb) {
+      var databaseFactory = databaseFactoryFfiWeb;
+      return await databaseFactory.openDatabase(
+        filePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: _createDB,
+        ),
+      );
+    }
+
+    // Nếu chạy trên máy ảo Android / Điện thoại thật
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, filePath);
+    return await openDatabase(
+      path,
+      version: 1,
+      onCreate: _createDB,
+    );
+  }
+
+  // --- HÀM TẠO BẢNG VÀ NẠP DỮ LIỆU BAN ĐẦU (CHỈ CHẠY 1 LẦN ĐẦU TIÊN) ---
+  Future _createDB(Database db, int version) async {
+    // 1. Tạo bảng Quản lý Tài khoản Người dùng Hệ thống
+    await db.execute('''
+      CREATE TABLE users (
+        id TEXT PRIMARY KEY,
+        username TEXT UNIQUE,
+        password TEXT
+      )
+    ''');
+
+    // 2. Tạo bảng Danh sách mẫu Origami
+    await db.execute('''
+      CREATE TABLE origami_models (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        category TEXT,
+        difficulty TEXT,
+        duration INTEGER,
+        image_url TEXT,
+        paper_size TEXT
+      )
+    ''');
+
+    // 3. Tạo bảng Các bước hướng dẫn chi tiết
+    await db.execute('''
+      CREATE TABLE tutorials (
+        id TEXT PRIMARY KEY,
+        model_id TEXT,
+        step_number INTEGER,
+        media_url TEXT,
+        caption TEXT
+      )
+    ''');
+
+    // 4. Tạo bảng Nhật ký lịch sử học tập tập trung
+    await db.execute('''
+      CREATE TABLE learning_history (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        model_id TEXT,
+        status TEXT,
+        updated_at TEXT,
+        is_synced INTEGER
+      )
+    ''');
+
+    // --- NẠP DỮ LIỆU MẶC ĐỊNH ---
+
+    // Nạp sẵn tài khoản đăng nhập mặc định
+    await db.rawInsert('''
+      INSERT INTO users(id, username, password)
+      VALUES('u_admin', 'admin', '123456')
+    ''');
+
+    // Nạp dữ liệu danh mục Origami mẫu
+    await db.rawInsert('''
+      INSERT INTO origami_models(id, name, category, difficulty, duration, image_url, paper_size)
+      VALUES('m1', 'Origami Crane', 'Animals', 'Medium', 10, 'https://images.unsplash.com/photo-1572945281861-68b29f030f07?w=500', '15x15 cm')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO origami_models(id, name, category, difficulty, duration, image_url, paper_size)
+      VALUES('m2', 'Paper Rose', 'Flowers', 'Hard', 15, 'https://images.unsplash.com/photo-1562184552-997c461abbe6?w=500', '20x20 cm')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO origami_models(id, name, category, difficulty, duration, image_url, paper_size)
+      VALUES('m3', 'Origami Shuriken', 'Toys', 'Easy', 10, 'https://i.postimg.cc/SKvW4jcX/550px-nowatermark-Fold-an-Origami-Star-(Shuriken)-Step-17-Version-4.jpg', '15x15 cm')
+    ''');
+
+    // Nạp chi tiết các bước (Đã chuyển đổi hoàn toàn sang link hiển thị trực tiếp uc?export=download)
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t1', 'm3', 1, 'https://i.postimg.cc/dDMNn4WF/Screenshot-2026-06-11-035403.png', 'Bước 1: Chuẩn bị giấy. 
+      Chuẩn bị hai tờ giấy hình vuông có kích thước bằng nhau (khoảng 15 x 15 cm), mỗi tờ một màu (một tờ màu xanh và một tờ màu đỏ).')
+    ''');
+
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t2', 'm3', 2, 'https://i.postimg.cc/fLm8yxzC/Screenshot-2026-06-11-040204.png', 'Bước 2 & 3: Gấp đôi tạo nếp 
+      Mảnh màu xanh (Unit 1): Gấp đôi tờ giấy theo chiều ngang từ trên xuống dưới, sau đó mở ra để lấy nếp (hoặc gấp hẳn lại thành hình chữ nhật tùy theo cách bạn tạo dải giấy). 
+      Mảnh màu đỏ (Unit 2): Làm tương tự như mảnh màu xanh, gấp đôi để tạo dải giấy hình chữ nhật.')
+    ''');
+
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t3', 'm3', 3, 'https://i.postimg.cc/hPS24zHX/Screenshot-2026-06-11-040254.png', 'Bước 4: Gấp góc cho mảnh thứ nhất (Màu xanh)
+      Đặt dải giấy màu xanh nằm ngang.
+      Gấp góc phía trên bên trái xuống dưới.
+      Gấp góc phía dưới bên phải lên trên để tạo thành hai hình tam giác ngược hướng nhau ở hai đầu.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t4', 'm3', 4, 'https://i.postimg.cc/9F8YWxPf/Screenshot-2026-06-11-044521.png', 'Bước 5: Gấp góc đối xứng cho mảnh thứ hai (Màu đỏ)
+      Lưu ý quan trọng: Để hai mảnh có thể khớp vào nhau, bạn phải gấp mảnh màu đỏ đối xứng ngược lại với mảnh màu xanh.
+      Gấp góc phía dưới bên trái lên trên.
+      Gấp góc phía trên bên phải xuống dưới.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t5', 'm3', 5, 'https://i.postimg.cc/KYnTgQTM/Screenshot-2026-06-11-044704.png', 'Bước 6 & 7: Gấp hoàn thiện hai mảnh đơn lẻ
+      Mảnh màu xanh (Bước 6): Tiếp tục gấp hai đầu tam giác vào trong theo đường chéo để tạo thành một hình giống như chữ "S" hoặc hai hình tam giác chụm đỉnh.
+      Mảnh màu đỏ (Bước 7): Làm tương tự nhưng theo chiều ngược lại để tạo thành hình đối xứng với mảnh màu xanh.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t6', 'm3', 6, 'https://i.postimg.cc/2yXLfKsW/Screenshot-2026-06-11-044738.png', 'Bước 8: Đặt chéo hai mảnh lên nhauĐặt mảnh màu xanh nằm ngang bên dưới.Đặt mảnh màu đỏ nằm dọc lên trên sao cho chúng vuông góc và tạo thành một hình chữ thập (+) ở chính giữa.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t7', 'm3', 7, 'https://i.postimg.cc/1t3z5Kcb/Screenshot-2026-06-11-045013.png', 'Bước 9 & 10: Gài các góc để liên kết (Interlocking)
+      Bước 9: Gấp đỉnh tam giác bên dưới của mảnh màu xanh lên trên và gài nó vào khe túi của mảnh màu đỏ.
+      Bước 10: Tiếp tục gấp đỉnh tam giác phía trên của mảnh màu xanh xuống và gài chặt vào khe đối diện.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t8', 'm3', 8, 'https://i.postimg.cc/Sx4YbC53/Screenshot-2026-06-11-045159.png', 'Bước 11: Lật mặt và gài các góc còn lại
+      Lật ngược bộ giấy lại.
+      Lặp lại thao tác gài các đầu tam giác còn thừa của mảnh màu đỏ vào các khe túi của mảnh màu xanh một cách cẩn thận và chắc chắn.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t9', 'm3', 9, 'https://i.postimg.cc/XvHr5hJG/Screenshot-2026-06-11-045228.png', 'Bước 12: Hoàn thiện
+      Miết phẳng các cạnh và góc giấy. Giờ đây bạn đã có một chiếc phi tiêu Shuriken hoàn chỉnh với các cánh xen kẽ hai màu xanh - đỏ vô cùng đẹp mắt!')
+    ''');
+  }
+
+  // ==================== NGHIỆP VỤ QUẢN LÝ TÀI KHOẢN (AUTH) ====================
+
+  Future<int> registerUser(String username, String password) async {
+    final db = await instance.database;
+    try {
+      final String id = DateTime.now().millisecondsSinceEpoch.toString();
+      return await db.insert('users', {
+        'id': id,
+        'username': username,
+        'password': password,
+      });
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  Future<Map<String, dynamic>?> loginUser(String username, String password) async {
+    final db = await instance.database;
+    final List<Map<String, dynamic>> results = await db.query(
+      'users',
+      where: 'username = ? AND password = ?',
+      whereArgs: [username, password],
+    );
+
+    if (results.isNotEmpty) {
+      return results.first;
+    }
+    return null;
+  }
+
+  Future close() async {
+    final db = await instance.database;
+    db.close();
+  }
+}
