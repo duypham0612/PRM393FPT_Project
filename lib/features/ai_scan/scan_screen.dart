@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart'; // Đảm bảo đã add thư viện này vào pubspec.yaml
 import 'ai_suggestion_screen.dart';
 
 class ScanScreen extends StatefulWidget {
@@ -10,11 +11,30 @@ class ScanScreen extends StatefulWidget {
 
 class _ScanScreenState extends State<ScanScreen> {
   bool _isFlashOn = false;
+  final ImagePicker _picker = ImagePicker();
+
+  // Hàm xử lý chọn ảnh từ thư viện an toàn trên Web và Mobile
+  Future<void> _pickImageFromGallery() async {
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+      if (image != null && mounted) {
+        // Chuyển sang màn hình AI và truyền kèm theo tên file ảnh chọn được
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AiSuggestionScreen(imageName: image.name),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Lỗi chọn ảnh: \$e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black, // Nền đen giả lập camera viewport
+      backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: const Text('AI Scan / Upload', style: TextStyle(color: Colors.white)),
@@ -35,15 +55,12 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
       body: Column(
         children: [
-          // 1. Camera Viewfinder Area + Alignment Mask
+          // 1. Camera Viewfinder Area
           Expanded(
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Khung mô phỏng kính ngắm phần cứng
                 Container(color: Colors.grey[900]),
-
-                // Khung căn chỉnh vật thể (Frame Alignment Mask)
                 Container(
                   width: 260,
                   height: 260,
@@ -69,19 +86,21 @@ class _ScanScreenState extends State<ScanScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                // Nút chọn ảnh từ Thư viện máy (Pick Gallery Button)
+                // Nút chọn ảnh từ Thư viện máy (ĐÃ ĐƯỢC SỬA)
                 IconButton(
                   icon: const Icon(Icons.photo_library, color: Colors.white, size: 28),
-                  onPressed: () {
-                    // Chuyển tiếp payload sang màn gợi ý AI
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => AiSuggestionScreen()));
-                  },
+                  onPressed: _pickImageFromGallery,
                 ),
 
-                // Nút Chụp chính (Capture Shutter Action Button)
+                // Nút Chụp giả lập (Truyền một tên file ngẫu nhiên để test nhanh)
                 GestureDetector(
                   onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => AiSuggestionScreen()));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AiSuggestionScreen(imageName: 'captured_shuriken.png'),
+                      ),
+                    );
                   },
                   child: Container(
                     height: 72,
@@ -103,7 +122,6 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                 ),
 
-                // Nút trợ giúp/Thông tin thêm
                 IconButton(
                   icon: const Icon(Icons.info_outline, color: Colors.white, size: 28),
                   onPressed: () {},

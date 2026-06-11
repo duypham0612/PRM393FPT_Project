@@ -1,114 +1,183 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:kami_craft/core/database/database_helper.dart';
-import 'package:kami_craft/models/history_model.dart';
-import 'package:kami_craft/features/tracking/sync_screen.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../main.dart';
+import 'sync_screen.dart';
 
 class ProgressScreen extends StatefulWidget {
-  const ProgressScreen({Key? key}) : super(key: key);
+  const ProgressScreen({super.key});
 
   @override
-  _ProgressScreenState createState() => _ProgressScreenState();
+  State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  List<HistoryModel> _historyList = [];
-  bool _isLoading = true;
+  final ImagePicker _picker = ImagePicker();
 
-  @override
-  void initState() {
-    super.initState();
-    _loadHistory();
-  }
+  Future<void> _pickAvatar() async {
+    try {
+      final XFile? selectedImage = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
 
-  Future<void> _loadHistory() async {
-    final db = await DatabaseHelper.instance.database;
-    final List<Map<String, dynamic>> results = await db.rawQuery('''
-      SELECT h.id, h.model_id, h.status, h.updated_at, m.name as model_name
-      FROM learning_history h
-      JOIN origami_models m ON h.model_id = m.id
-      ORDER BY h.updated_at DESC
-    ''');
+      if (selectedImage != null) {
+        if (!mounted) return;
+        avatarNotifier.value = selectedImage.path;
 
-    setState(() {
-      _historyList = results.map((map) => HistoryModel(
-        id: map['id'] ?? '',
-        modelId: map['model_id'] ?? '',
-        modelName: map['model_name'] ?? 'Unknown',
-        status: map['status'] ?? 'COMPLETED',
-        updatedAt: map['updated_at'] ?? '',
-      )).toList();
-      _isLoading = false;
-    });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile picture updated successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Lỗi chọn ảnh: $e");
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Progress Status'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.cloud_upload),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => SyncScreen()),
-              );
-            },
-          )
-        ],
+        title: const Text('User Profile'),
+        elevation: 0,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              color: Colors.orange[50],
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    const Icon(Icons.stars, size: 50, color: Colors.orange),
-                    const SizedBox(width: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Learning Status Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        Text('Total models completed: ${_historyList.length}', style: TextStyle(color: Colors.grey[700])),
-                      ],
-                    )
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text('Learning History Track', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            Expanded(
-              child: _historyList.isEmpty
-                  ? const Center(child: Text('You haven\'t completed any models yet.'))
-                  : ListView.builder(
-                itemCount: _historyList.length,
-                itemBuilder: (context, index) {
-                  final item = _historyList[index];
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    child: ListTile(
-                      leading: const Icon(Icons.check_circle, color: Colors.green),
-                      title: Text(item.modelName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('Completed at: ${item.updatedAt.length > 10 ? item.updatedAt.substring(0, 10) : item.updatedAt}'),
-                      trailing: Chip(label: Text(item.status), backgroundColor: Colors.green[50]),
-                    ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 24.0, horizontal: 16.0),
+        child: Center(
+          child: Column(
+            children: [
+              ValueListenableBuilder<String?>(
+                valueListenable: avatarNotifier,
+                builder: (context, currentAvatarPath, _) {
+                  return Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.orange, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 10,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: CircleAvatar(
+                          radius: 65,
+                          backgroundColor: isDarkMode ? const Color(0xFF2C2C2C) : Colors.grey[200],
+                          backgroundImage: currentAvatarPath != null
+                              ? (kIsWeb
+                              ? NetworkImage(currentAvatarPath)
+                              : FileImage(File(currentAvatarPath)) as ImageProvider)
+                              : const NetworkImage('https://cdn-icons-png.flaticon.com/512/1144/1144760.png'),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: _pickAvatar,
+                        child: Container(
+                          height: 40,
+                          width: 40,
+                          decoration: const BoxDecoration(
+                            color: Colors.orange,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
-            )
-          ],
+              const SizedBox(height: 20),
+              Text(
+                'Origami Master',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: isDarkMode ? Colors.white : Colors.black87,
+                ),
+              ),
+              const Text(
+                'origami.master@kamicraft.com',
+                style: TextStyle(fontSize: 14, color: Colors.grey),
+              ),
+              const SizedBox(height: 35),
+              const Divider(),
+              const SizedBox(height: 15),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Your Origami Statistics',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDarkMode ? Colors.white : Colors.black87),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _buildStatColumn('Models Folded', '12', Colors.orange),
+                      _buildStatColumn('Total Time', '180 mins', Colors.blue),
+                      _buildStatColumn('Rank', 'Expert', Colors.green),
+                    ],
+                  ),
+                ),
+              ),
+
+              // ================= ĐÃ THÊM LẠI: NÚT ĐỒNG BỘ DỮ LIỆU OFFLINE =================
+              const SizedBox(height: 25),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.sync_rounded),
+                  label: const Text('Confirm & Sync Logs', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  onPressed: () {
+                    // Chuyển hướng sang màn hình Sync dữ liệu của bạn
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SyncScreen()), // Hoặc SyncScreen() tùy cách bạn đặt tên file
+                    );
+                  },
+                ),
+              ),
+              // =========================================================================
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildStatColumn(String label, String value, Color color) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+      ],
     );
   }
 }

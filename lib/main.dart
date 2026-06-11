@@ -1,37 +1,35 @@
 import 'package:flutter/material.dart';
-import 'core/database/database_helper.dart';
-import 'features/auth/splash_screen.dart';
+import 'core/theme/app_theme.dart';
+import 'features/auth/login_screen.dart';
 
-void main() async {
-  // Đảm bảo các dịch vụ hệ thống của Flutter được khởi tạo trước khi gọi database
-  WidgetsFlutterBinding.ensureInitialized();
-
-  // Kích hoạt gọi instance để SQLite tự động tạo các bảng và chèn dữ liệu mẫu
-  await DatabaseHelper.instance.database;
-
-  runApp(const KamiCraftApp());
+void main() {
+  runApp(const MyApp());
 }
 
-class KamiCraftApp extends StatelessWidget {
-  const KamiCraftApp({Key? key}) : super(key: key);
+// Định nghĩa một ValueNotifier toàn cục để các màn hình khác gọi lệnh đổi màu dễ dàng
+final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
+final ValueNotifier<String?> avatarNotifier = ValueNotifier<String?>(null);
+class MyApp extends StatelessWidget {
+  const MyApp({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'KamiCraft Mobile App',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.orange,
-        scaffoldBackgroundColor: Colors.white,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          elevation: 1,
-          iconTheme: IconThemeData(color: Colors.black87),
-          titleTextStyle: TextStyle(color: Colors.black87, fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-      ),
-      // Chỉ định màn hình khởi đầu theo Screenflow của tài liệu
-      home: SplashScreen(),
+    // Sử dụng ValueListenableBuilder để tự động vẽ lại giao diện khi themeNotifier thay đổi
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (_, currentMode, __) {
+        return MaterialApp(
+          title: 'KamiCraft Mobile App',
+          debugShowCheckedModeBanner: false,
+
+          // Khai báo đồng thời cả 2 bộ theme
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: currentMode, // Chế độ hiện tại (light hoặc dark)
+
+          home: const LoginScreen(),
+        );
+      },
     );
   }
 }

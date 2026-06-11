@@ -4,156 +4,235 @@ import '../../models/origami_model.dart';
 import 'origami_detail_screen.dart';
 
 class OrigamiListScreen extends StatefulWidget {
+  const OrigamiListScreen({super.key});
+
   @override
-  _OrigamiListScreenState createState() => _OrigamiListScreenState();
+  State<OrigamiListScreen> createState() => _OrigamiListScreenState();
 }
 
 class _OrigamiListScreenState extends State<OrigamiListScreen> {
+  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+
   String _selectedCategory = 'All';
-  List<OrigamiModel> _allModels = [];
-  List<OrigamiModel> _filteredModels = [];
-  bool _isLoading = true;
+  String _searchQuery = '';
 
   final List<String> _categories = ['All', 'Animals', 'Flowers', 'Toys'];
+  final TextEditingController _searchController = TextEditingController();
+
+  Future<List<Map<String, dynamic>>> _loadOrigamiFromDB() async {
+    final db = await _dbHelper.database;
+    String query = 'SELECT * FROM origami_models WHERE 1=1';
+    List<dynamic> whereArgs = [];
+
+    if (_selectedCategory != 'All') {
+      query += ' AND category = ?';
+      whereArgs.add(_selectedCategory);
+    }
+
+    if (_searchQuery.isNotEmpty) {
+      query += ' AND name LIKE ?';
+      whereArgs.add('%$_searchQuery%');
+    }
+
+    return await db.rawQuery(query, whereArgs);
+  }
 
   @override
-  void initState() {
-    super.initState();
-    _loadModels();
-  }
-
-  Future<void> _loadModels() async {
-    final db = await DatabaseHelper.instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('origami_models');
-
-    setState(() {
-      _allModels = maps.map((m) => OrigamiModel.fromMap(m)).toList();
-      _filteredModels = _allModels;
-      _isLoading = false;
-    });
-  }
-
-  void _filterModels(String category) {
-    setState(() {
-      _selectedCategory = category;
-      if (category == 'All') {
-        _filteredModels = _allModels;
-      } else {
-        _filteredModels = _allModels.where((m) => m.category == category).toList();
-      }
-    });
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(title: Text('Origami Discovery')),
-      body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: Colors.orange))
-          : Column(
+      appBar: AppBar(
+        title: const Text('Origami Discovery'),
+        elevation: 0,
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter Rails (Category Chips)
-          Container(
-            height: 60,
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value.trim();
+                });
+              },
+              decoration: InputDecoration(
+                hintText: 'Search origami models...',
+                prefixIcon: const Icon(Icons.search_rounded, color: Colors.orange),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                  icon: const Icon(Icons.clear_rounded),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = '';
+                    });
+                  },
+                )
+                    : null,
+                filled: true,
+                fillColor: isDarkMode ? const Color(0xFF1E1E1E) : Colors.grey[100],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 50,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: _categories.length,
               itemBuilder: (context, index) {
                 final cat = _categories[index];
                 final isSelected = _selectedCategory == cat;
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 10),
+                  padding: const EdgeInsets.only(right: 8.0),
                   child: ChoiceChip(
                     label: Text(cat),
                     selected: isSelected,
                     selectedColor: Colors.orange,
-                    onSelected: (_) => _filterModels(cat),
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : (isDarkMode ? Colors.white70 : Colors.black87),
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                    onSelected: (bool selected) {
+                      setState(() {
+                        _selectedCategory = cat;
+                      });
+                    },
                   ),
                 );
               },
             ),
           ),
-          // Catalog Grid
+          const SizedBox(height: 10),
           Expanded(
-            child: _filteredModels.isEmpty
-                ? Center(child: Text('No models found in this category.'))
-                : GridView.builder(
-              padding: EdgeInsets.all(12),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 0.8,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: _filteredModels.length,
-              itemBuilder: (context, index) {
-                final model = _filteredModels[index];
-                return GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => OrigamiDetailScreen(model: model)),
-                    );
-                  },
-                  child: Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _loadOrigamiFromDB(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.orange),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text('Database Error: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
+                  );
+                }
+
+                final origamiItems = snapshot.data ?? [];
+
+                if (origamiItems.isEmpty) {
+                  return const Center(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // --- SỬA KHỐI HIỂN THỊ ẢNH ĐẠI DIỆN Ở ĐÂY ---
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: Colors.orange[50],
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-                            ),
-                            child: model.imageUrl != null && model.imageUrl!.isNotEmpty
-                                ? ClipRRect(
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-                              child: Image.network(
-                                model.imageUrl!,
-                                fit: BoxFit.cover, // Ảnh phủ kín phần bên trên của thẻ Card
-                                loadingBuilder: (context, child, loadingProgress) {
-                                  if (loadingProgress == null) return child;
-                                  return const Center(
-                                    child: CircularProgressIndicator(color: Colors.orange),
-                                  );
-                                },
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Center(
-                                    child: Icon(Icons.image_not_supported, size: 40, color: Colors.grey),
-                                  );
-                                },
-                              ),
-                            )
-                                : const Center(
-                              child: Icon(Icons.insert_photo, size: 40, color: Colors.grey),
-                            ),
-                          ),
-                        ),
-                        // --- KẾT THÚC KHỐI SỬA ẢNH ---
-                        Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(model.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(model.difficulty, style: TextStyle(color: Colors.grey[700], fontSize: 12)),
-                                  Text('${model.duration}m', style: TextStyle(color: Colors.orange, fontSize: 12)),
-                                ],
-                              ),
-                            ],
-                          ),
-                        )
+                        Icon(Icons.search_off_rounded, size: 50, color: Colors.grey),
+                        SizedBox(height: 10),
+                        Text('No origami models found.', style: TextStyle(color: Colors.grey)),
                       ],
                     ),
+                  );
+                }
+
+                return GridView.builder(
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.82,
                   ),
+                  itemCount: origamiItems.length,
+                  itemBuilder: (context, index) {
+                    final item = origamiItems[index];
+
+                    final String title = item['name'] ?? 'Unknown Name';
+                    final String level = item['difficulty'] ?? 'Easy';
+                    final String image = item['image_url'] ?? '';
+                    final int duration = item['duration'] ?? 10;
+                    final String time = '${duration}m';
+
+                    return GestureDetector(
+                      onTap: () {
+                        // FIX: Chuyển đổi an toàn từ Map sang OrigamiModel
+                        final origamiModelInstance = OrigamiModel.fromMap(item);
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => OrigamiDetailScreen(
+                              model: origamiModelInstance,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Card(
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: image.isNotEmpty && image.startsWith('http')
+                                  ? Image.network(
+                                image,
+                                fit: BoxFit.cover,
+                                errorBuilder: (c, e, s) => Container(
+                                  color: Colors.grey[800],
+                                  child: const Icon(Icons.image_not_supported_rounded, color: Colors.white30),
+                                ),
+                              )
+                                  : Container(
+                                color: Colors.grey[800],
+                                child: const Icon(Icons.broken_image_rounded, color: Colors.white30),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(10.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(level, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                                      Text(
+                                        time,
+                                        style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),

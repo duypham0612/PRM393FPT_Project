@@ -86,6 +86,13 @@ class DatabaseHelper {
         is_synced INTEGER
       )
     ''');
+    await db.execute('''
+      CREATE TABLE favorites (
+        user_id TEXT,
+        model_id TEXT,
+        PRIMARY KEY (user_id, model_id)
+      )
+    ''');
 
     // --- NẠP DỮ LIỆU MẶC ĐỊNH ---
 
@@ -98,11 +105,11 @@ class DatabaseHelper {
     // Nạp dữ liệu danh mục Origami mẫu
     await db.rawInsert('''
       INSERT INTO origami_models(id, name, category, difficulty, duration, image_url, paper_size)
-      VALUES('m1', 'Origami Crane', 'Animals', 'Medium', 10, 'https://images.unsplash.com/photo-1572945281861-68b29f030f07?w=500', '15x15 cm')
+      VALUES('m1', 'Origami Crane', 'Animals', 'Medium', 10, 'https://i.postimg.cc/zfz81ZWG/Screenshot-2026-06-11-101203.png', '15x15 cm')
     ''');
     await db.rawInsert('''
       INSERT INTO origami_models(id, name, category, difficulty, duration, image_url, paper_size)
-      VALUES('m2', 'Paper Rose', 'Flowers', 'Hard', 15, 'https://images.unsplash.com/photo-1562184552-997c461abbe6?w=500', '20x20 cm')
+      VALUES('m2', 'Paper Rose', 'Flowers', 'Hard', 15, 'https://i.postimg.cc/bJLjCGWX/Screenshot-2026-06-11-075943.png', '20x20 cm')
     ''');
     await db.rawInsert('''
       INSERT INTO origami_models(id, name, category, difficulty, duration, image_url, paper_size)
@@ -110,6 +117,7 @@ class DatabaseHelper {
     ''');
 
     // Nạp chi tiết các bước (Đã chuyển đổi hoàn toàn sang link hiển thị trực tiếp uc?export=download)
+    //Shuriken
     await db.rawInsert('''
       INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
       VALUES('t1', 'm3', 1, 'https://i.postimg.cc/dDMNn4WF/Screenshot-2026-06-11-035403.png', 'Bước 1: Chuẩn bị giấy. 
@@ -164,6 +172,103 @@ class DatabaseHelper {
       VALUES('t9', 'm3', 9, 'https://i.postimg.cc/XvHr5hJG/Screenshot-2026-06-11-045228.png', 'Bước 12: Hoàn thiện
       Miết phẳng các cạnh và góc giấy. Giờ đây bạn đã có một chiếc phi tiêu Shuriken hoàn chỉnh với các cánh xen kẽ hai màu xanh - đỏ vô cùng đẹp mắt!')
     ''');
+
+    //Paper Rose
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t10', 'm2', 1, 'https://i.postimg.cc/nzrmrmvN/Screenshot-2026-06-11-074512.png', 'Bước 1: Chuẩn bị
+      Chuẩn bị một tờ giấy vuông màu hồng (khoảng 15 x 15 cm), bút chì và thước.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t11', 'm2', 2, 'https://i.postimg.cc/PqRWmKrH/Screenshot-2026-06-11-074941.png', 'Bước 2: Tạo nếp dọc
+      Gấp và mở để tạo các nếp gấp dọc song song cách đều nhau.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t12', 'm2', 3, 'https://i.postimg.cc/WzM0cvmd/Screenshot-2026-06-11-075028.png', 'Bước 3: Tạo nếp ngang
+      Lặp lại để tạo các nếp gấp ngang, chia giấy thành lưới ô vuông.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t13', 'm2', 4, 'https://i.postimg.cc/kMxS47ST/Screenshot-2026-06-11-075247.png', 'Bước 4: Gấp chéo (diagonal folds)
+      Gấp chéo qua trung tâm để tạo nếp chéo chính.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t14', 'm2', 5, 'https://i.postimg.cc/pXRF53Yz/Screenshot-2026-06-11-075318.png', 'Bước 5: Gấp các cạnh vào tâm
+      Gấp bốn cạnh của tờ giấy vào tâm.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t15', 'm2', 6, 'https://i.postimg.cc/sg2GwSLf/Screenshot-2026-06-11-075348.png', 'Bước 6: Xoắn tâm
+      Xoắn tâm giấy để tạo độ phồng cho bông hoa.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t16', 'm2', 7, 'https://i.postimg.cc/90JF7gC0/Screenshot-2026-06-11-075637.png', 'Bước 7: Định hình cánh hoa
+      Định hình bốn cạnh thành các cánh hoa chính.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t17', 'm2', 8, 'https://i.postimg.cc/QxdM3DJm/Screenshot-2026-06-11-075703.png', 'Bước 8: Định hình cánh hoa
+      Uốn các đầu nhọn của cánh hoa và uốn cong để tạo độ tự nhiên.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('t18', 'm2', 9, 'https://i.postimg.cc/3RZ3sf4Q/Screenshot-2026-06-11-075735.png', 'Bước 9: Tạo nếp cho đài hoa
+      Tạo các nếp gấp ở đáy để giữ hình dạng hoa chắc chắn.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m19', 'm2', 10, 'https://i.postimg.cc/pXSPMFTn/Screenshot-2026-06-11-075757.png', 'Bước 10: Gấp đài hoa xanh
+      Gấp một mảnh giấy xanh nhỏ thành đài hoa hình sao.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m20', 'm2', 11, 'https://i.postimg.cc/vmFMcwfK/Screenshot-2026-06-11-075826.png', 'Bước 11: Gắn đài hoa
+      Gắn đài hoa vào đáy của bông hoa hồng.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m21', 'm2', 12, 'https://i.postimg.cc/pTPHJQ0K/Screenshot-2026-06-11-075907.png', 'Bước 12: Hoàn thiện
+      Tác phẩm hoàn thiện! Một bông hoa hồng origami tuyệt đẹp.')
+    ''');
+
+    //Origami Crane
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m22', 'm1', 1, 'https://i.postimg.cc/wBGP4SQP/Screenshot-2026-06-11-100430.png', 'Bước 1: Chuẩn bị một tờ giấy hình vuông (Origami paper).')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m23', 'm1', 2, 'https://i.postimg.cc/tCNcG1zk/Screenshot-2026-06-11-100459.png', 'Bước 2: Gấp chéo tờ giấy theo hai đường chéo để tạo nếp.
+      Bước 3: Gấp đôi tờ giấy theo chiều ngang và chiều dọc để tạo thêm nếp.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m24', 'm1', 3, 'https://i.postimg.cc/d3BjpCKV/Screenshot-2026-06-11-100644.png', 'Bước 4: Dựa theo các nếp đã có, đẩy hai góc bên trái và bên phải thu vào tâm.
+      Bước 5: Vuốt phẳng giấy xuống để tạo thành một hình vuông nhỏ hơn.
+      Bước 6: Lật mặt sau và lặp lại thao tác tương tự để có hình vuông đồng đều.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m25', 'm1', 4, 'https://i.postimg.cc/7hmSmyg3/Screenshot-2026-06-11-100751.png', 'Bước 7: Gấp hai cạnh bên ngoài trùng vào đường thẳng ở chính giữa.
+      Bước 8: Lật mặt sau và lặp lại bước gấp hai cạnh vào giữa.
+      Bước 9: Gấp phần đỉnh nhọn phía trên xuống để tạo nếp chặn, sau đó mở ra.')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m26', 'm1', 5, 'https://i.postimg.cc/QxFFR5D9/Screenshot-2026-06-11-100917.png', 'Bước 10: Nhấc mặt giấy phía trên lên, mở rộng ra theo các nếp gấp vừa tạo.
+      Bước 11: Gấp hai cạnh bên vào sát đường tâm để tạo thành hình thoi dài.
+      Bước 12: Lật mặt sau và lặp lại toàn bộ thao tác (mở ra và gấp hai cạnh vào tâm).')
+    ''');
+    await db.rawInsert('''
+      INSERT INTO tutorials(id, model_id, step_number, media_url, caption)
+      VALUES('m27', 'm1', 6, 'https://i.postimg.cc/W48pDbj1/Screenshot-2026-06-11-101059.png', 'Bước 13: Gấp ngược hai nhánh giấy nhọn phía dưới lên phía trên để làm đầu/đuôi và cổ hạc.
+      Bước 14: Ấn nhẹ một đầu nhọn xuống để tạo hình đầu hạc, đầu còn lại giữ nguyên làm đuôi.
+      Bước 15: Nhẹ nhàng kéo mở hai cánh sang hai bên và hoàn thiện chú hạc giấy.')
+    ''');
   }
 
   // ==================== NGHIỆP VỤ QUẢN LÝ TÀI KHOẢN (AUTH) ====================
@@ -195,7 +300,39 @@ class DatabaseHelper {
     }
     return null;
   }
+  // Kiểm tra xem mẫu hiện tại đã được thả tim chưa
+  Future<bool> isFavorite(String userId, String modelId) async {
+    final db = await instance.database;
+    final res = await db.query(
+      'favorites',
+      where: 'user_id = ? AND model_id = ?',
+      whereArgs: [userId, modelId],
+    );
+    return res.isNotEmpty;
+  }
 
+  // Đảo ngược trạng thái: Nếu chưa tim thì Thêm tim, nếu có tim rồi thì Xoá tim
+  Future<bool> toggleFavorite(String userId, String modelId) async {
+    final db = await instance.database;
+    bool alreadyFav = await isFavorite(userId, modelId);
+    if (alreadyFav) {
+      await db.delete('favorites', where: 'user_id = ? AND model_id = ?', whereArgs: [userId, modelId]);
+      return false; // Đã bỏ thích
+    } else {
+      await db.insert('favorites', {'user_id': userId, 'model_id': modelId});
+      return true; // Đã thích
+    }
+  }
+
+  // Lấy danh sách tất cả các mẫu đã được người dùng thả tim
+  Future<List<Map<String, dynamic>>> getFavoriteModels(String userId) async {
+    final db = await instance.database;
+    final List<Map<String, dynamic>> favs = await db.query('favorites', where: 'user_id = ?', whereArgs: [userId]);
+    if (favs.isEmpty) return [];
+
+    List<String> ids = favs.map((f) => "'${f['model_id']}'").toList();
+    return await db.rawQuery('SELECT * FROM origami_models WHERE id IN (${ids.join(',')})');
+  }
   Future close() async {
     final db = await instance.database;
     db.close();
