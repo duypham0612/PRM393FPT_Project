@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+// 🟢 BƯỚC 1: Import thư viện lưới so le
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../core/database/database_helper.dart';
 import '../../models/origami_model.dart';
 import 'origami_detail_screen.dart';
@@ -149,90 +152,108 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
                   );
                 }
 
-                return GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
+                // 🟢 BƯỚC 2: Sử dụng MasonryGridView hiển thị lưới so le tự động
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: MasonryGridView.builder(
+                    gridDelegate: const SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2, // Chia lưới thành 2 cột
+                    ),
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.82,
-                  ),
-                  itemCount: origamiItems.length,
-                  itemBuilder: (context, index) {
-                    final item = origamiItems[index];
+                    crossAxisSpacing: 12,
+                    itemCount: origamiItems.length,
+                    itemBuilder: (context, index) {
+                      final item = origamiItems[index];
 
-                    final String title = item['name'] ?? 'Unknown Name';
-                    final String level = item['difficulty'] ?? 'Easy';
-                    final String image = item['image_url'] ?? '';
-                    final int duration = item['duration'] ?? 10;
-                    final String time = '${duration}m';
+                      final String title = item['name'] ?? 'Unknown Name';
+                      final String level = item['difficulty'] ?? 'Easy';
+                      final String image = item['image_url'] ?? '';
+                      final int duration = item['duration'] ?? 10;
+                      final String time = '${duration}m';
 
-                    return GestureDetector(
-                      onTap: () {
-                        // FIX: Chuyển đổi an toàn từ Map sang OrigamiModel
-                        final origamiModelInstance = OrigamiModel.fromMap(item);
+                      // 🟢 BƯỚC 3: Cấu hình Tỷ lệ khung hình (AspectRatio = Rộng / Cao)
+                      // - Khung hình vuông 1x1: tỷ lệ là 1.0 (Rộng bằng Cao)
+                      // - Khung dọc dài 1x2 (Cao gấp đôi): tỷ lệ là 0.65 đến 0.7 (Rộng bằng ~0.7 lần Cao)
+                      // - Khung ngang dẹt 2x1 (Rộng gấp đôi): tỷ lệ là 1.5 đến 1.7 (Rộng gấp ~1.5 lần Cao)
+                      double cardAspectRatio = 1.0; // Mặc định là hình vuông 1x1
 
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => OrigamiDetailScreen(
-                              model: origamiModelInstance,
+                      if (title == 'Origami Crane') {
+                        cardAspectRatio = 0.7; // Khung dọc 1x2 (Dáng cao tôn dáng hạc)
+                      } else if (title == 'Paper Rose') {
+                        cardAspectRatio = 1.5; // Khung ngang dẹt 2x1 (Dáng rộng cho hoa hồng)
+                      } else {
+                        // Bạn cũng có thể thiết lập tỷ lệ ngẫu nhiên/xen kẽ hoặc dựa theo ID nếu muốn
+                        cardAspectRatio = index % 3 == 0 ? 0.7 : (index % 3 == 1 ? 1.5 : 1.0);
+                      }
+
+                      return GestureDetector(
+                        onTap: () {
+                          final origamiModelInstance = OrigamiModel.fromMap(item);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => OrigamiDetailScreen(
+                                model: origamiModelInstance,
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                      child: Card(
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: image.isNotEmpty && image.startsWith('http')
-                                  ? Image.network(
-                                image,
-                                fit: BoxFit.cover,
-                                errorBuilder: (c, e, s) => Container(
+                          );
+                        },
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Sử dụng AspectRatio thay thế cho SizedBox cố định height ban đầu
+                              AspectRatio(
+                                aspectRatio: cardAspectRatio,
+                                child: image.isNotEmpty && image.startsWith('http')
+                                    ? Image.network(
+                                  image,
+                                  fit: BoxFit.cover, // Đảm bảo hình ảnh lấp đầy khung mà không bị bóp méo hình dạng
+                                  errorBuilder: (c, e, s) => Container(
+                                    color: Colors.grey[800],
+                                    child: const Icon(Icons.image_not_supported_rounded, color: Colors.white30),
+                                  ),
+                                )
+                                    : Container(
                                   color: Colors.grey[800],
-                                  child: const Icon(Icons.image_not_supported_rounded, color: Colors.white30),
+                                  child: const Icon(Icons.broken_image_rounded, color: Colors.white30),
                                 ),
-                              )
-                                  : Container(
-                                color: Colors.grey[800],
-                                child: const Icon(Icons.broken_image_rounded, color: Colors.white30),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(10.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    title,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(level, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                                      Text(
-                                        time,
-                                        style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                              Padding(
+                                padding: const EdgeInsets.all(10.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(level, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                                        Text(
+                                          time,
+                                          style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 );
               },
             ),
