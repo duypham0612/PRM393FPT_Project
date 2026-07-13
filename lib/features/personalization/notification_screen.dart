@@ -4,22 +4,24 @@ import '../../models/origami_model.dart';
 import '../discovery/origami_detail_screen.dart';
 
 class NotificationScreen extends StatelessWidget {
-  NotificationScreen({Key? key}) : super(key: key);
+  final String userId; // 🟢 Đmanager: Nhận userId từ ngoài vào
+
+  const NotificationScreen({Key? key, required this.userId}) : super(key: key); // 🟢 Cập nhật Constructor
 
   // Danh sách thông báo mẫu theo đặc tả cấu trúc UI Component
-  final List<Map<String, String>> _mockNotifications = [
+  final List<Map<String, String>> _mockNotifications = const [
     {
       'id': 'n1',
       'title': 'New Tutorial Available!',
       'description': 'The master class for "Origami Crane" has been unlocked. Tap here to start folding now!',
-      'model_id': 'm1', // Deep-link trỏ đến mẫu Crane
+      'model_id': 'm1',
       'timestamp': 'Just now'
     },
     {
       'id': 'n2',
       'title': 'System Optimization Success',
       'description': 'Local cache pipeline updated. You can now practice all unlocked tutorials completely offline.',
-      'model_id': '', // Không có deep-link
+      'model_id': '',
       'timestamp': '2 hours ago'
     }
   ];
@@ -29,19 +31,23 @@ class NotificationScreen extends StatelessWidget {
     if (modelId.isEmpty) return;
 
     final db = await DatabaseHelper.instance.database;
-    // Truy vấn dữ liệu từ SQLite dựa trên ID liên kết của thông báo
     final List<Map<String, dynamic>> results = await db.query(
       'origami_models',
       where: 'id = ?',
       whereArgs: [modelId],
     );
 
-    if (results.isNotEmpty) {
+    if (results.isNotEmpty && context.mounted) {
       final modelData = OrigamiModel.fromMap(results.first);
-      // Chuyển hướng thẳng sang màn hình chi tiết sản phẩm
+      // Chuyển hướng thẳng sang màn hình chi tiết sản phẩm kèm theo userId
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => OrigamiDetailScreen(model: modelData)),
+        MaterialPageRoute(
+          builder: (_) => OrigamiDetailScreen(
+            model: modelData,
+            userId: userId, // 🟢 ĐÃ SỬA: Truyền userId để màn hình chi tiết hoạt động chính xác
+          ),
+        ),
       );
     }
   }

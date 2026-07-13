@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart'; // ĐÂY LÀ DÒNG QUAN TRỌNG NHẤT ĐỂ XÓA HẾT LỖI ĐỎ
 import '../dashboard/home_screen.dart'; // Import màn hình chính
+import '../../core/database/database_helper.dart'; // 🟢 Import DatabaseHelper
 import 'register_screen.dart'; // Import màn hình đăng ký
 
 class LoginScreen extends StatefulWidget {
@@ -11,33 +12,52 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  // 🟢 Đổi tên controller cho khớp với nghiệp vụ SQLite
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
 
-  void _handleLogin() {
-    // Đoạn xử lý đăng nhập tạm thời, bạn có thể giữ nguyên logic kết nối SQLite cũ của mình
+  // 🟢 Chuyển hàm thành async để xử lý Database
+  void _handleLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
 
-      // Giả lập xử lý thành công
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted) {
-          setState(() => _isLoading = false);
+      final username = _usernameController.text.trim();
+      final password = _passwordController.text.trim();
+
+      // 🟢 GỌI DATABASE THẬT ĐỂ XÁC THỰC
+      final user = await DatabaseHelper.instance.loginUser(username, password);
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+
+        if (user != null) {
+          // ✅ ĐĂNG NHẬP THÀNH CÔNG -> Chuyển màn hình và TRUYỀN USER_ID THẬT
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => HomeScreen()),
+            // 🔴 LƯU Ý: Bạn cần sửa HomeScreen để nhận tham số userId này
+            MaterialPageRoute(builder: (_) => HomeScreen(userId: user['id'])),
+          );
+        } else {
+          // ❌ ĐĂNG NHẬP THẤT BẠI -> Hiện thông báo lỗi
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tài khoản hoặc mật khẩu không chính xác!'),
+              backgroundColor: Colors.red,
+            ),
           );
         }
-      });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.orange[50], // Tạo lớp nền màu cam ấm áp cho toàn màn hình Web
+      backgroundColor:
+          Colors.orange[50], // Tạo lớp nền màu cam ấm áp cho toàn màn hình Web
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
@@ -48,19 +68,22 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.all(32.0),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(24), // Bo tròn góc form cực kỳ hiện đại
+                borderRadius: BorderRadius.circular(
+                  24,
+                ), // Bo tròn góc form cực kỳ hiện đại
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withOpacity(0.06),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
-                  )
+                  ),
                 ],
               ),
               child: Form(
                 key: _formKey,
                 child: Column(
-                  mainAxisSize: MainAxisSize.min, // Thu gọn form vừa vặn theo chiều dọc
+                  mainAxisSize:
+                      MainAxisSize.min, // Thu gọn form vừa vặn theo chiều dọc
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Thêm icon trang trí phía trên tiêu đề
@@ -70,7 +93,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 16),
                     const Text(
                       'Welcome Back!',
-                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black87),
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const Text(
@@ -80,16 +107,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 35),
 
-                    // Ô nhập tài khoản (Email / Username)
+                    // 🟢 Ô NHẬP TÀI KHOẢN (ĐÃ DỌN SẠCH ĐOẠN DÁN THỪA)
                     TextFormField(
                       controller: _usernameController,
                       decoration: const InputDecoration(
-                        labelText: 'Email Address / Username',
-                        prefixIcon: Icon(Icons.email_outlined),
+                        labelText: 'Username (Tên đăng nhập)',
+                        prefixIcon: Icon(Icons.person_outline),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Vui lòng nhập tài khoản';
+                          return 'Vui lòng nhập tên đăng nhập';
                         }
                         return null;
                       },
@@ -104,7 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         labelText: 'Password',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off),
+                          icon: Icon(
+                            _isPasswordVisible
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                          ),
                           onPressed: () {
                             setState(() {
                               _isPasswordVisible = !_isPasswordVisible;
@@ -125,7 +156,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ElevatedButton(
                       onPressed: _isLoading ? null : _handleLogin,
                       child: _isLoading
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
                           : const Text('Sign In'),
                     ),
                     const SizedBox(height: 12),
@@ -133,9 +171,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Nút Vào xem thử dành cho thầy giáo phản biện
                     OutlinedButton(
                       onPressed: () {
+                        // 🟢 TRUYỀN ID KHÁCH ĐỂ ĐẢM BẢO KHÔNG BỊ CRASH DO THIẾU THAM SỐ USERID
                         Navigator.pushReplacement(
                           context,
-                          MaterialPageRoute(builder: (_) => HomeScreen()),
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const HomeScreen(userId: 'guest_user'),
+                          ),
                         );
                       },
                       child: const Text('Continue as Guest'),
@@ -151,12 +193,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           onTap: () {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                              MaterialPageRoute(
+                                builder: (_) => const RegisterScreen(),
+                              ),
                             );
                           },
                           child: const Text(
                             'Sign Up',
-                            style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: Colors.orange,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],

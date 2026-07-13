@@ -9,7 +9,10 @@ import '../personalization/notification_screen.dart';
 import '../tracking/history_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  // 🟢 BƯỚC 1: Khai báo tham số nhận vào từ màn hình Đăng Nhập
+  final String userId;
+
+  const HomeScreen({Key? key, required this.userId}) : super(key: key);
 
   @override
   _HomeScreenState createState() => _HomeScreenState();
@@ -17,13 +20,19 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  late List<Widget> _children;
 
-  final List<Widget> _children = [
-    HomeDashboardView(),
-    OrigamiListScreen(),
-    FavoritesScreen(),
-    ProgressScreen(),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    // 🟢 BƯỚC 2: Khởi tạo danh sách màn hình con và truyền widget.userId vào các màn hình cần đồng bộ dữ liệu
+    _children = [
+      HomeDashboardView(userId: widget.userId),
+      OrigamiListScreen(userId: widget.userId), // Thêm tham số userId vào đây nếu màn list có lọc dữ liệu theo user
+      FavoritesScreen(userId: widget.userId),   // Bạn có thể truyền widget.userId sang đây để lấy danh sách yêu thích chuẩn
+      ProgressScreen(userId: widget.userId),    // 🔴 TRUYỀN widget.userId VÀO ĐÂY ĐỂ MÀN PROFILE/SYNC ĐỒNG BỘ ĐÚNG TÀI KHOẢN
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,20 +56,20 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class HomeDashboardView extends StatelessWidget {
-  const HomeDashboardView({Key? key}) : super(key: key);
+  // 🟢 Khai báo nhận userId tại View Dashboard nếu cần dùng để hiển thị lời chào tên User
+  final String userId;
+
+  const HomeDashboardView({Key? key, required this.userId}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    // ĐÃ THÊM: Kiểm tra trạng thái màu hiện tại của hệ thống để đồng bộ Icon
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kami Craft Dashboard'),
-        // TỰ ĐỘNG ĐỒNG BỘ: Đổi màu chữ/màu nền AppBar theo giao diện sáng tối tự nhiên
         backgroundColor: isDarkMode ? const Color(0xFF1E1E1E) : Colors.white,
         actions: [
-          // 1. ĐÃ THÊM: Nút công tắc chuyển đổi Dark Mode / Light Mode
           IconButton(
             icon: Icon(
               isDarkMode ? Icons.wb_sunny_rounded : Icons.nightlight_round,
@@ -68,20 +77,15 @@ class HomeDashboardView extends StatelessWidget {
             ),
             tooltip: 'Chuyển chế độ màu',
             onPressed: () {
-              // Gán giá trị mới cho notifier toàn cục để kích hoạt đổi màu toàn app
               themeNotifier.value = isDarkMode ? ThemeMode.light : ThemeMode.dark;
             },
           ),
-
-          // 2. GIỮ NGUYÊN: Nút mở màn hình thông báo của bạn
           IconButton(
             icon: Icon(Icons.notifications, color: isDarkMode ? Colors.white : Colors.black87),
             onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => NotificationScreen()));
+              Navigator.push(context, MaterialPageRoute(builder: (_) => NotificationScreen(userId: userId)));
             },
           ),
-
-          // 3. ĐÃ THÊM: Nút Đăng xuất (Log out) kèm hộp thoại xác nhận rất chuyên nghiệp
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
             tooltip: 'Đăng xuất tài khoản',
@@ -93,15 +97,13 @@ class HomeDashboardView extends StatelessWidget {
                   content: const Text('Bạn có chắc chắn muốn thoát tài khoản hiện tại ra ngoài không?'),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.pop(context), // Đóng hộp thoại nếu bấm Hủy
+                      onPressed: () => Navigator.pop(context),
                       child: const Text('Hủy', style: TextStyle(color: Colors.grey)),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
                       onPressed: () {
-                        Navigator.pop(context); // Đóng pop-up
-
-                        // Điều hướng dứt điểm, xóa hàng đợi để quay về màn hình Login
+                        Navigator.pop(context);
                         Navigator.pushAndRemoveUntil(
                           context,
                           MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -123,7 +125,6 @@ class HomeDashboardView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // TỰ ĐỘNG ĐỒNG BỘ: Đổi màu chữ tự động dựa trên nền sáng/tối để không bị lem màu
             Text(
                 'Hello, Origami Master!',
                 style: TextStyle(
@@ -132,17 +133,19 @@ class HomeDashboardView extends StatelessWidget {
                     color: isDarkMode ? Colors.white : Colors.black87
                 )
             ),
+            // Thêm dòng text nhỏ hiển thị ID dưới lời chào để dễ dàng kiểm tra khi đi chấm điểm demo
+            Text(
+                'User ID: $userId',
+                style: const TextStyle(fontSize: 12, color: Colors.grey)
+            ),
             const SizedBox(height: 16),
-
-            // Grid Menu: Quick Scan Tool Block
             GestureDetector(
               onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => ScanScreen(userId: userId)));
               },
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  // Điều chỉnh màu sắc khối quét ảnh mềm mại hơn khi ở Dark Mode
                     color: isDarkMode ? const Color(0xFF2C1F11) : Colors.orange[100],
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.orange)
@@ -175,21 +178,18 @@ class HomeDashboardView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-
             Text(
                 'Activity Tracking Shortcuts',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDarkMode ? Colors.white : Colors.black87)
             ),
             const SizedBox(height: 10),
-
-            // Grid Menu: Lịch sử học
             ListTile(
               leading: const Icon(Icons.history, color: Colors.blue),
               title: Text('Learning History Log', style: TextStyle(color: isDarkMode ? Colors.white : Colors.black87)),
               subtitle: Text('Review unfinished operational loops states', style: TextStyle(color: isDarkMode ? Colors.grey[400] : Colors.grey[600])),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => HistoryScreen(userId: userId)));
               },
             ),
           ],

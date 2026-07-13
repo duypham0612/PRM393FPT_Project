@@ -1,15 +1,19 @@
+import 'dart:io';
+import 'widgets/user_record_section.dart'; // 🟢 Đã import đầy đủ
 import 'package:flutter/material.dart';
 import '../../models/origami_model.dart';
 import '../../core/database/database_helper.dart';
-import 'tutorial_screen.dart';
+import 'tutorial_screen.dart' as tutorial_view;
 
 class OrigamiDetailScreen extends StatefulWidget {
   final OrigamiModel model;
   final List<dynamic>? generatedSteps;
+  final String userId;
 
   const OrigamiDetailScreen({
     super.key,
     required this.model,
+    required this.userId,
     this.generatedSteps,
   });
 
@@ -19,7 +23,6 @@ class OrigamiDetailScreen extends StatefulWidget {
 
 class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
   bool _isFavorite = false;
-  final String _currentUserId = "u_admin";
 
   @override
   void initState() {
@@ -30,7 +33,7 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
   }
 
   void _checkFavoriteStatus() async {
-    bool fav = await DatabaseHelper.instance.isFavorite(_currentUserId, widget.model.id);
+    bool fav = await DatabaseHelper.instance.isFavorite(widget.userId, widget.model.id);
     if (mounted) {
       setState(() {
         _isFavorite = fav;
@@ -44,7 +47,7 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('AI-generated models cannot be added to favorites yet!'),
+          content: Text('Không thể thêm mô hình AI tạo vào mục yêu thích!'),
           duration: Duration(seconds: 2),
           backgroundColor: Colors.orange,
         ),
@@ -52,7 +55,7 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
       return;
     }
 
-    bool newStatus = await DatabaseHelper.instance.toggleFavorite(_currentUserId, widget.model.id);
+    bool newStatus = await DatabaseHelper.instance.toggleFavorite(widget.userId, widget.model.id);
     if (!mounted) return;
     setState(() {
       _isFavorite = newStatus;
@@ -61,9 +64,46 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(newStatus ? 'Added to favorites!' : 'Removed from favorites!'),
+        content: Text(newStatus ? 'Đã thêm vào yêu thích!' : 'Đã xóa khỏi yêu thích!'),
         duration: const Duration(seconds: 1),
         backgroundColor: newStatus ? Colors.green : Colors.grey[700],
+      ),
+    );
+  }
+
+  Widget _buildCoverImage(String path) {
+    if (path.isEmpty) {
+      return const Center(child: Icon(Icons.insert_photo, size: 80, color: Colors.orange));
+    }
+
+    if (path.startsWith('http')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const Center(child: CircularProgressIndicator(color: Colors.orange));
+        },
+        errorBuilder: (context, error, stackTrace) => _buildErrorWidget(),
+      );
+    } else {
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildErrorWidget(),
+      );
+    }
+  }
+
+  Widget _buildErrorWidget() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.image_not_supported, size: 50, color: Colors.grey),
+          SizedBox(height: 8),
+          Text('Không thể tải ảnh bìa mô hình', style: TextStyle(color: Colors.grey)),
+        ],
       ),
     );
   }
@@ -91,35 +131,8 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
         children: [
           Container(
             height: 220,
-            decoration: BoxDecoration(
-              color: Colors.orange[50],
-            ),
-            child: currentImageUrl.isNotEmpty
-                ? Image.network(
-              currentImageUrl,
-              fit: BoxFit.cover,
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) return child;
-                return const Center(
-                  child: CircularProgressIndicator(color: Colors.orange),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.image_not_supported, size: 50, color: Colors.grey),
-                      SizedBox(height: 8),
-                      Text('Unable to load cover image', style: TextStyle(color: Colors.grey)),
-                    ],
-                  ),
-                );
-              },
-            )
-                : const Center(
-              child: Icon(Icons.insert_photo, size: 80, color: Colors.orange),
-            ),
+            decoration: BoxDecoration(color: Colors.orange[50]),
+            child: _buildCoverImage(currentImageUrl),
           ),
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -129,37 +142,35 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        widget.model.name,
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
+                      child: Text(widget.model.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                     ),
                     if (isAiGenerated)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.green[100],
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'AI Smart Result',
-                          style: TextStyle(color: Colors.green[800], fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
+                        decoration: BoxDecoration(color: Colors.green[100], borderRadius: BorderRadius.circular(6)),
+                        child: Text('AI Smart Result', style: TextStyle(color: Colors.green[800], fontSize: 11, fontWeight: FontWeight.bold)),
                       ),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Chip(label: Text('Difficulty: ${widget.model.difficulty}')),
+                    Chip(label: Text('Mức độ: ${widget.model.difficulty}')),
                     const SizedBox(width: 10),
-                    Chip(label: Text('Time: ${widget.model.duration} mins')),
+                    Chip(label: Text('Thời gian: ${widget.model.duration} phút')),
                   ],
                 ),
                 const SizedBox(height: 20),
-                const Text('Materials Required:', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text('Yêu cầu nguyên liệu:', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                Text('• Paper Dimensions: ${widget.model.paperSize}', style: const TextStyle(fontSize: 16)),
+                Text('• Kích thước giấy: ${widget.model.paperSize}', style: const TextStyle(fontSize: 16)),
+
+                // 🟢 ĐÃ NHÚNG: Khối ghi lại tiến trình chụp ảnh của người dùng tự chụp
+                const SizedBox(height: 24),
+                UserRecordSection(
+                  userId: widget.userId,
+                  modelId: widget.model.id,
+                ),
               ],
             ),
           ),
@@ -172,19 +183,21 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              child: const Text('Start folding', style: TextStyle(fontSize: 18, color: Colors.white)),
+              child: const Text('Bắt đầu gấp', style: TextStyle(fontSize: 18, color: Colors.white)),
               onPressed: () {
                 if (isAiGenerated && widget.generatedSteps != null) {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => Scaffold(
-                        appBar: AppBar(title: Text('${widget.model.name} Tutorial')),
+                        appBar: AppBar(title: Text('Hướng dẫn: ${widget.model.name}')),
                         body: ListView.builder(
                           padding: const EdgeInsets.all(16),
                           itemCount: widget.generatedSteps!.length,
                           itemBuilder: (ctx, idx) {
                             final step = widget.generatedSteps![idx];
+                            final String stepImageUrl = step['step_image'] ?? '';
+
                             return Card(
                               margin: const EdgeInsets.only(bottom: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -194,15 +207,17 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      'Step ${step['step_number'] ?? (idx + 1)}',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.orange),
-                                    ),
+                                    Text('Bước ${step['step_number'] ?? (idx + 1)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.orange)),
                                     const SizedBox(height: 8),
-                                    Text(
-                                      step['caption'] ?? '',
-                                      style: const TextStyle(fontSize: 15, height: 1.4),
-                                    ),
+                                    if (stepImageUrl.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 12.0),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Image.network(stepImageUrl, width: double.infinity, height: 160, fit: BoxFit.cover, errorBuilder: (context, err, stack) => const SizedBox.shrink()),
+                                        ),
+                                      ),
+                                    Text(step['caption'] ?? '', style: const TextStyle(fontSize: 15, height: 1.4)),
                                   ],
                                 ),
                               ),
@@ -216,7 +231,10 @@ class _OrigamiDetailScreenState extends State<OrigamiDetailScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => TutorialScreen(modelId: widget.model.id),
+                      builder: (_) => tutorial_view.TutorialScreen(
+                        modelId: widget.model.id,
+                        userId: widget.userId,
+                      ),
                     ),
                   );
                 }

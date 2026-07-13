@@ -1,17 +1,19 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-// 🟢 BƯỚC 1: Import thư viện lưới so le
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../core/database/database_helper.dart';
 import '../../models/origami_model.dart';
 import 'origami_detail_screen.dart';
 
 class OrigamiListScreen extends StatefulWidget {
-  const OrigamiListScreen({super.key});
+  final String userId;
+  const OrigamiListScreen({Key? key, required this.userId}) : super(key: key);
 
   @override
   State<OrigamiListScreen> createState() => _OrigamiListScreenState();
 }
+
+class _HomeScreenState {}
 
 class _OrigamiListScreenState extends State<OrigamiListScreen> {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
@@ -22,8 +24,11 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
   final List<String> _categories = ['All', 'Animals', 'Flowers', 'Toys'];
   final TextEditingController _searchController = TextEditingController();
 
-  Future<List<Map<String, dynamic>>> _loadOrigamiFromDB() async {
+  // 🟢 GIẢI PHÁP AN TOÀN: Truy vấn dữ liệu gốc trước, sau đó check trạng thái bảng favorites riêng để tránh lỗi ép kiểu Null
+  Future<List<Map<String, dynamic>>> _loadOrigamiData() async {
     final db = await _dbHelper.database;
+
+    // 1. Lấy danh sách mẫu gốc dựa trên Category và Search
     String query = 'SELECT * FROM origami_models WHERE 1=1';
     List<dynamic> whereArgs = [];
 
@@ -37,7 +42,43 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
       whereArgs.add('%$_searchQuery%');
     }
 
-    return await db.rawQuery(query, whereArgs);
+    final List<Map<String, dynamic>> rawItems = await db.rawQuery(query, whereArgs);
+
+    // 2. Lấy toàn bộ các model_id mà user này đã thả tim để so khớp chống lỗi ép kiểu SQL
+    final List<Map<String, dynamic>> favRecords = await db.query(
+      'favorites',
+      columns: ['model_id'],
+      where: 'user_id = ?',
+      whereArgs: [widget.userId],
+    );
+
+    // Chuyển danh sách fav thành Set<String> để tìm kiếm với tốc độ O(1)
+    final Set<String> favModelIds = favRecords.map((f) => f['model_id'].toString()).toSet();
+
+    // 3. Tiến hành map và bổ sung biến trạng thái is_fav một cách an toàn bằng code Dart
+    return rawItems.map((item) {
+      final String modelId = item['id']?.toString() ?? '';
+      final Map<String, dynamic> mutableItem = Map<String, dynamic>.from(item);
+
+      // Nếu ID nằm trong danh sách đã thích của User thì gán bằng 1, ngược lại gán bằng 0
+      mutableItem['is_fav'] = favModelIds.contains(modelId) ? 1 : 0;
+      return mutableItem;
+    }).toList();
+  }
+
+  // Hàm xử lý đảo ngược trạng thái thả tim (Giữ nguyên logic chuẩn tài khoản)
+  void _toggleFavoriteStatus(String modelId, int currentFavState) async {
+    final db = await _dbHelper.database;
+    if (currentFavState == 1) {
+      await db.delete('favorites', where: 'user_id = ? AND model_id = ?', whereArgs: [widget.userId, modelId]);
+    } else {
+      await db.insert('favorites', {
+        'id': '${widget.userId}_$modelId',
+        'user_id': widget.userId,
+        'model_id': modelId,
+      });
+    }
+    setState(() {}); // Làm mới giao diện
   }
 
   @override
@@ -62,31 +103,16 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
             padding: const EdgeInsets.all(16.0),
             child: TextField(
               controller: _searchController,
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value.trim();
-                });
-              },
+              onChanged: (value) => setState(() => _searchQuery = value.trim()),
               decoration: InputDecoration(
                 hintText: 'Search origami models...',
                 prefixIcon: const Icon(Icons.search_rounded, color: Colors.orange),
                 suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                  icon: const Icon(Icons.clear_rounded),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() {
-                      _searchQuery = '';
-                    });
-                  },
-                )
+                    ? IconButton(icon: const Icon(Icons.clear_rounded), onPressed: () { _searchController.clear(); setState(() => _searchQuery = ''); })
                     : null,
                 filled: true,
                 fillColor: isDarkMode ? const Color(0xFF1E1E1E) : Colors.grey[100],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
@@ -106,15 +132,8 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
                     label: Text(cat),
                     selected: isSelected,
                     selectedColor: Colors.orange,
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : (isDarkMode ? Colors.white70 : Colors.black87),
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
-                    onSelected: (bool selected) {
-                      setState(() {
-                        _selectedCategory = cat;
-                      });
-                    },
+                    labelStyle: TextStyle(color: isSelected ? Colors.white : (isDarkMode ? Colors.white70 : Colors.black87), fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
+                    onSelected: (bool selected) => setState(() => _selectedCategory = cat),
                   ),
                 );
               },
@@ -123,22 +142,16 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
           const SizedBox(height: 10),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _loadOrigamiFromDB(),
+              future: _loadOrigamiData(), // Gọi hàm nạp dữ liệu an toàn mới
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.orange),
-                  );
+                  return const Center(child: CircularProgressIndicator(color: Colors.orange));
                 }
-
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text('Database Error: ${snapshot.error}', style: const TextStyle(color: Colors.red)),
-                  );
+                  return Center(child: Text('Database Error: ${snapshot.error}', style: const TextStyle(color: Colors.red)));
                 }
 
                 final origamiItems = snapshot.data ?? [];
-
                 if (origamiItems.isEmpty) {
                   return const Center(
                     child: Column(
@@ -152,51 +165,37 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
                   );
                 }
 
-                // 🟢 BƯỚC 2: Sử dụng MasonryGridView hiển thị lưới so le tự động
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: MasonryGridView.builder(
-                    gridDelegate: const SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2, // Chia lưới thành 2 cột
-                    ),
+                    gridDelegate: const SliverSimpleGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2),
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
                     itemCount: origamiItems.length,
                     itemBuilder: (context, index) {
                       final item = origamiItems[index];
-
                       final String title = item['name'] ?? 'Unknown Name';
                       final String level = item['difficulty'] ?? 'Easy';
                       final String image = item['image_url'] ?? '';
                       final int duration = item['duration'] ?? 10;
-                      final String time = '${duration}m';
 
-                      // 🟢 BƯỚC 3: Cấu hình Tỷ lệ khung hình (AspectRatio = Rộng / Cao)
-                      // - Khung hình vuông 1x1: tỷ lệ là 1.0 (Rộng bằng Cao)
-                      // - Khung dọc dài 1x2 (Cao gấp đôi): tỷ lệ là 0.65 đến 0.7 (Rộng bằng ~0.7 lần Cao)
-                      // - Khung ngang dẹt 2x1 (Rộng gấp đôi): tỷ lệ là 1.5 đến 1.7 (Rộng gấp ~1.5 lần Cao)
-                      double cardAspectRatio = 1.0; // Mặc định là hình vuông 1x1
-
-                      if (title == 'Origami Crane') {
-                        cardAspectRatio = 0.7; // Khung dọc 1x2 (Dáng cao tôn dáng hạc)
-                      } else if (title == 'Paper Rose') {
-                        cardAspectRatio = 1.5; // Khung ngang dẹt 2x1 (Dáng rộng cho hoa hồng)
-                      } else {
-                        // Bạn cũng có thể thiết lập tỷ lệ ngẫu nhiên/xen kẽ hoặc dựa theo ID nếu muốn
-                        cardAspectRatio = index % 3 == 0 ? 0.7 : (index % 3 == 1 ? 1.5 : 1.0);
-                      }
+                      double cardAspectRatio = index % 3 == 0 ? 0.7 : (title == 'Paper Rose' ? 1.5 : 1.0);
 
                       return GestureDetector(
-                        onTap: () {
+                        onTap: () async {
                           final origamiModelInstance = OrigamiModel.fromMap(item);
-                          Navigator.push(
+
+                          // 🟢 TRUYỀN USERID VÀO CHI TIẾT: Sửa chỗ này để màn hình chi tiết nhận đúng userId tài khoản hiện tại
+                          await Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => OrigamiDetailScreen(
                                 model: origamiModelInstance,
+                                userId: widget.userId, // ✨ Thêm tham số userId truyền sang màn chi tiết
                               ),
                             ),
                           );
+                          setState(() {}); // Làm mới lại danh sách khi quay trở ra
                         },
                         child: Card(
                           margin: EdgeInsets.zero,
@@ -206,43 +205,25 @@ class _OrigamiListScreenState extends State<OrigamiListScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              // Sử dụng AspectRatio thay thế cho SizedBox cố định height ban đầu
+                              // 🟢 ĐÃ GỠ BỎ STACK & NÚT TRÁI TIM: Chỉ giữ lại khung ảnh nguyên bản gọn gàng
                               AspectRatio(
                                 aspectRatio: cardAspectRatio,
                                 child: image.isNotEmpty && image.startsWith('http')
-                                    ? Image.network(
-                                  image,
-                                  fit: BoxFit.cover, // Đảm bảo hình ảnh lấp đầy khung mà không bị bóp méo hình dạng
-                                  errorBuilder: (c, e, s) => Container(
-                                    color: Colors.grey[800],
-                                    child: const Icon(Icons.image_not_supported_rounded, color: Colors.white30),
-                                  ),
-                                )
-                                    : Container(
-                                  color: Colors.grey[800],
-                                  child: const Icon(Icons.broken_image_rounded, color: Colors.white30),
-                                ),
+                                    ? Image.network(image, fit: BoxFit.cover, errorBuilder: (c, e, s) => Container(color: Colors.grey[800], child: const Icon(Icons.image_not_supported_rounded, color: Colors.white30)))
+                                    : Container(color: Colors.grey[800], child: const Icon(Icons.broken_image_rounded, color: Colors.white30)),
                               ),
                               Padding(
                                 padding: const EdgeInsets.all(10.0),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      title,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
                                     const SizedBox(height: 4),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(level, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                                        Text(
-                                          time,
-                                          style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold),
-                                        ),
+                                        Text('${duration}m', style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold)),
                                       ],
                                     ),
                                   ],

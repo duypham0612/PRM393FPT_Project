@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:kami_craft/core/database/database_helper.dart';
 
 class SyncScreen extends StatefulWidget {
-  const SyncScreen({Key? key}) : super(key: key);
+  final String userId; // 🟢 ĐÃ SỬA: Thêm thuộc tính userId
+
+  const SyncScreen({Key? key, required this.userId}) : super(key: key); // 🟢 Sửa constructor
 
   @override
   State<SyncScreen> createState() => _SyncScreenState();
@@ -20,31 +22,43 @@ class _SyncScreenState extends State<SyncScreen> {
 
   Future<void> _countUnsyncedData() async {
     final db = await DatabaseHelper.instance.database;
+    // 🟢 ĐÃ SỬA: Chỉ đếm các bản ghi chưa sync của riêng tài khoản này
     final List<Map<String, dynamic>> maps = await db.query(
         'learning_history',
-        where: 'is_synced = ?',
-        whereArgs: [0]
+        where: 'is_synced = ? AND user_id = ?',
+        whereArgs: [0, widget.userId]
     );
-    setState(() {
-      _unsyncedCount = maps.length;
-    });
+    if (mounted) {
+      setState(() {
+        _unsyncedCount = maps.length;
+      });
+    }
   }
 
   void _triggerManualSync() async {
     setState(() => _isSyncing = true);
 
-    // Giả lập xử lý kết nối đồng bộ 2 giây
     await Future.delayed(const Duration(seconds: 2));
 
     final db = await DatabaseHelper.instance.database;
-    await db.update('learning_history', {'is_synced': 1}, where: 'is_synced = ?', whereArgs: [0]);
+    // 🟢 ĐÃ SỬA: Chỉ cập nhật trạng thái đã sync cho dữ liệu của chính user này
+    await db.update(
+        'learning_history',
+        {'is_synced': 1},
+        where: 'is_synced = ? AND user_id = ?',
+        whereArgs: [0, widget.userId]
+    );
 
     await _countUnsyncedData();
-    setState(() => _isSyncing = false);
+    if (mounted) {
+      setState(() => _isSyncing = false);
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Offline data merged into simulation environment safely!'))
-    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Offline data merged into simulation environment safely!'))
+      );
+    }
   }
 
   @override

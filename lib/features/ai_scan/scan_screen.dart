@@ -3,7 +3,9 @@ import 'package:image_picker/image_picker.dart';
 import 'ai_suggestion_screen.dart';
 
 class ScanScreen extends StatefulWidget {
-  const ScanScreen({Key? key}) : super(key: key);
+  final String userId; // 🟢 THÊM BIẾN NHẬN USERID
+
+  const ScanScreen({Key? key, required this.userId}) : super(key: key); // 🟢 Sửa constructor
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -20,7 +22,10 @@ class _ScanScreenState extends State<ScanScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => AiSuggestionScreen(imageFile: image),
+            builder: (_) => AiSuggestionScreen(
+              imageFile: image,
+              userId: widget.userId, // 🟢 Đmanager: Truyền userId sang màn gợi ý kết quả quét
+            ),
           ),
         );
       }
@@ -36,7 +41,10 @@ class _ScanScreenState extends State<ScanScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => AiSuggestionScreen(imageFile: image),
+            builder: (_) => AiSuggestionScreen(
+              imageFile: image,
+              userId: widget.userId, // 🟢 Đmanager: Truyền userId sang màn gợi ý kết quả quét
+            ),
           ),
         );
       }
